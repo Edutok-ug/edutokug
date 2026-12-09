@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>System Manager</title>
+<style>
+:root{--bg:#f4f6fb;--card:#fff;--text:#1d2433;--muted:#667085;--line:#e4e7ee;--brand:#c1121f;--ok:#1a8a4a;--warn:#e08a00}
+@media (prefers-color-scheme:dark){:root{--bg:#10131a;--card:#1a1f2b;--text:#eef1f7;--muted:#9aa4b8;--line:#2a3142}}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text);padding-top:env(safe-area-inset-top)}
+header{background:var(--brand);color:#fff;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+header h1{font-size:18px;margin:0}
+button{font:inherit;cursor:pointer;border:0;border-radius:9px;padding:9px 14px;font-weight:600}
+.btn-ghost{background:rgba(255,255,255,.18);color:#fff}
+.btn-primary{background:var(--brand);color:#fff}
+.btn-ok{background:var(--ok);color:#fff}
+.btn-danger{background:#b42318;color:#fff}
+.btn-line{background:transparent;border:1px solid var(--line);color:var(--text)}
+button:disabled{opacity:.5;cursor:default}
+main{max-width:1000px;margin:0 auto;padding:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.login{max-width:380px;margin:12vh auto 0}
+input,textarea{width:100%;font:inherit;padding:10px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--text)}
+label{display:block;font-size:12px;color:var(--muted);margin:10px 0 4px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:12px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;text-align:center}
+.stat b{display:block;font-size:24px}.stat span{font-size:12px;color:var(--muted)}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.tools input{flex:1;min-width:180px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.chip{background:var(--card);border:1px solid var(--line);color:var(--text);padding:6px 12px;border-radius:20px;font-size:13px}
+.chip.on{background:var(--brand);border-color:var(--brand);color:#fff}
+.school{margin-bottom:10px}
+.school .top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap}
+.school h3{margin:0;font-size:16px}
+.badge{display:inline-block;padding:3px 10px;border-radius:12px;font-size:12px;font-weight:700;color:#fff}
+.b-on{background:var(--ok)}.b-off{background:#b42318}.b-late{background:var(--warn)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:6px 14px;margin:10px 0;font-size:13px}
+.grid div span{display:block;color:var(--muted);font-size:11px}
+.big{font-size:22px;font-weight:800}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.note{font-size:12px;color:var(--muted);margin-top:6px}
+.reason{background:#fff3f2;color:#b42318;border-radius:8px;padding:6px 10px;font-size:12px;margin-top:6px}
+@media (prefers-color-scheme:dark){.reason{background:#3a1b19;color:#ffb4ab}}
+.hidden{display:none!important}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;z-index:50;padding:16px}
+.overlay.show{display:flex}
+.modal{background:var(--card);border-radius:14px;padding:18px;width:100%;max-width:420px;max-height:90vh;overflow:auto}
+.spin{display:inline-block;width:20px;height:20px;border:3px solid var(--line);border-top-color:var(--brand);border-radius:50%;animation:s .8s linear infinite;vertical-align:middle}
+@keyframes s{to{transform:rotate(360deg)}}
+.loading{text-align:center;padding:30px;color:var(--muted)}
+#err{color:#b42318;font-size:13px;margin-top:10px}
+</style>
+</head>
+<body>
+<header>
+  <h1>🛡️ System Manager</h1>
+  <div id="hdrBtns" class="hidden"><button class="btn-ghost" onclick="load()">⟳ Refresh</button> <button class="btn-ghost" onclick="logout()">Log out</button></div>
+</header>
+
+<main>
+  <!-- LOGIN -->
+  <div id="loginBox" class="card login">
+    <h2 style="margin:0 0 6px">Owner login</h2>
+    <div class="note" style="margin:0 0 8px">Only the system owner can open this page.</div>
+    <label for="pw">Owner password</label>
+    <input type="password" id="pw" autocomplete="current-password" onkeydown="if(event.key==='Enter')login()">
+    <button class="btn-primary" style="width:100%;margin-top:14px" id="loginBtn" onclick="login()">Log in</button>
+    <div id="err"></div>
+  </div>
+
+  <!-- DASHBOARD -->
+  <div id="app" class="hidden">
+    <div class="stats" id="stats"></div>
+    <div class="tools">
+      <input id="q" placeholder="🔍 Search school, phone, email or admin…" oninput="render()">
+      <button class="btn-line" onclick="downloadCsv()">⬇️ Download list</button>
+    </div>
+    <div class="chips" id="chips"></div>
+    <div id="list"><div class="loading"><span class="spin"></span> Loading clients…</div></div>
+  </div>
+</main>
+
+<!-- edit / disconnect modal -->
+<div class="overlay" id="ov"><div class="modal" id="modal"></div></div>
+
+<script>
+/* ===== SUPABASE CONNECTION — same two values as in index.html / admin.html ===== */
+var SUPABASE_URL = 'https://YOUR-PROJECT-REF.supabase.co';
+var SUPABASE_KEY = 'YOUR-ANON-OR-PUBLISHABLE-KEY';
+/* ================================================================================ */
+
+var token = sessionStorage.getItem('ownerToken') || '';
+var schools = [], filter = 'all';
+
+function $(id){return document.getElementById(id);}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function today(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+
+async function api(action, params){
+  if(/YOUR-PROJECT-REF|YOUR-ANON/.test(SUPABASE_URL+SUPABASE_KEY)) throw new Error('Put your Supabase URL and anon key at the top of this file.');
+  var body = Object.assign({}, params||{}, {token: token});
+  var headers = {'Content-Type':'application/json','apikey':SUPABASE_KEY};
+  if(SUPABASE_KEY.split('.').length===3) headers['Authorization']='Bearer '+SUPABASE_KEY;
+  var res;
+  try{ res = await fetch(SUPABASE_URL+'/rest/v1/rpc/owner_api',{method:'POST',headers:headers,body:JSON.stringify({p_action:action,p_params:body})}); }
+  catch(e){ throw new Error('Cannot reach Supabase. Check the URL/key and your internet.'); }
+  var out; try{ out = await res.json(); }catch(e){ throw new Error('HTTP '+res.status); }
+  if(!res.ok) throw new Error(out.message||('HTTP '+res.status));
+  if(out.code==='AUTH'){ showLogin('Session expired. Please log in again.'); throw new Error(out.message); }
+  return out;
+}
+
+function showLogin(msg){
+  token=''; sessionStorage.removeItem('ownerToken');
+  $('app').classList.add('hidden'); $('hdrBtns').classList.add('hidden'); $('loginBox').classList.remove('hidden');
+  $('err').textContent = msg||''; $('pw').value='';
+}
+async function login(){
+  var btn=$('loginBtn'); btn.disabled=true; btn.innerHTML='<span class="spin"></span> Checking…'; $('err').textContent='';
+  try{
+    var r = await api('ownerLogin',{password:$('pw').value});
+    if(!r.success){ $('err').textContent=r.message; return; }
+    token=r.data.token; sessionStorage.setItem('ownerToken',token);
+    $('loginBox').classList.add('hidden'); $('app').classList.remove('hidden'); $('hdrBtns').classList.remove('hidden');
+    load();
+  }catch(e){ $('err').textContent=e.message; }
+  finally{ btn.disabled=false; btn.textContent='Log in'; }
+}
+async function logout(){ try{ await api('ownerLogout'); }catch(e){} showLogin(''); }
+
+async function load(){
+  $('list').innerHTML='<div class="loading"><span class="spin"></span> Loading clients…</div>';
+  try{
+    var r = await api('ownerList');
+    if(!r.success){ $('list').innerHTML='<div class="loading" style="color:#b42318">'+esc(r.message)+'</div>'; return; }
+    schools = r.data.schools||[]; render();
+  }catch(e){ $('list').innerHTML='<div class="loading" style="color:#b42318">'+esc(e.message)+'</div>'; }
+}
+
+function isOverdue(s){ return s.paidUntil && s.paidUntil < today(); }
+
+function render(){
+  var q=$('q').value.trim().toLowerCase(), t=today();
+  var on=schools.filter(function(s){return s.status==='active';}).length;
+  var late=schools.filter(isOverdue).length;
+  var pupils=schools.reduce(function(a,s){return a+(s.learners||0);},0);
+  $('stats').innerHTML=[['Clients',schools.length],['Connected',on],['Disconnected',schools.length-on],['Payment overdue',late],['Total learners',pupils.toLocaleString()]]
+    .map(function(x){return '<div class="stat"><b>'+x[1]+'</b><span>'+x[0]+'</span></div>';}).join('');
+  var chips=[['all','All'],['active','Connected'],['suspended','Disconnected'],['overdue','Overdue'],['primary','Primary'],['secondary','Secondary']];
+  $('chips').innerHTML=chips.map(function(c){return '<button class="chip'+(filter===c[0]?' on':'')+'" onclick="setFilter(\''+c[0]+'\')">'+c[1]+'</button>';}).join('');
+  var rows=schools.filter(function(s){
+    if(filter==='active'&&s.status!=='active')return false;
+    if(filter==='suspended'&&s.status!=='suspended')return false;
+    if(filter==='overdue'&&!isOverdue(s))return false;
+    if((filter==='primary'||filter==='secondary')&&(s.schoolType||'primary')!==filter)return false;
+    if(q&&(s.name+' '+s.phone+' '+s.email+' '+s.adminName+' '+s.adminUsername).toLowerCase().indexOf(q)<0)return false;
+    return true;
+  });
+  if(!rows.length){ $('list').innerHTML='<div class="loading">No clients to show.</div>'; return; }
+  $('list').innerHTML=rows.map(function(s){
+    var off=s.status==='suspended';
+    return '<div class="card school">'
+      +'<div class="top"><div><h3>'+esc(s.name)+'</h3><div class="note" style="margin:2px 0 0">'+esc(s.motto)+'</div></div>'
+      +'<div><span class="badge" style="background:#5b6b8c">'+(s.schoolType==='secondary'?'Secondary':'Primary')+'</span> '+(off?'<span class="badge b-off">Disconnected</span>':'<span class="badge b-on">Connected</span>')
+      +(isOverdue(s)?' <span class="badge b-late">Overdue</span>':'')+'</div></div>'
+      +'<div class="grid">'
+      +'<div><span>Learners</span><div class="big">'+s.learners+'</div></div>'
+      +'<div><span>Staff accounts</span><div class="big">'+s.staff+'</div></div>'
+      +'<div><span>Parent accounts</span><div class="big">'+s.parents+'</div></div>'
+      +'<div><span>Phone</span>'+(s.phone?'<a href="tel:'+esc(s.phone)+'">'+esc(s.phone)+'</a>':'—')+'</div>'
+      +'<div><span>Email</span>'+(s.email?'<a href="mailto:'+esc(s.email)+'">'+esc(s.email)+'</a>':'—')+'</div>'
+      +'<div><span>Address</span>'+esc(s.address||'—')+'</div>'
+      +'<div><span>School admin</span>'+esc(s.adminName||'—')+(s.adminUsername?' ('+esc(s.adminUsername)+')':'')+'</div>'
+      +'<div><span>Registered</span>'+esc(s.registered)+'</div>'
+      +'<div><span>Last login</span>'+esc(s.lastLogin||'never')+'</div>'
+      +'<div><span>Paid until</span><b style="color:'+(isOverdue(s)?'#b42318':'inherit')+'">'+esc(s.paidUntil||'not set')+'</b></div>'
+      +'</div>'
+      +(off&&s.reason?'<div class="reason">Reason: '+esc(s.reason)+'</div>':'')
+      +(s.notes?'<div class="note">📝 '+esc(s.notes)+'</div>':'')
+      +'<div class="actions">'
+      +(off?'<button class="btn-ok" onclick="openStatus(\''+s.id+'\',\'active\')">🔌 Reconnect</button>'
+           :'<button class="btn-danger" onclick="openStatus(\''+s.id+'\',\'suspended\')">⛔ Disconnect</button>')
+      +'<button class="btn-line" onclick="openEdit(\''+s.id+'\')">✏️ Payment &amp; notes</button></div>'
+      +'</div>';
+  }).join('');
+}
+function setFilter(f){ filter=f; render(); }
+function find(id){ return schools.filter(function(s){return s.id===id;})[0]; }
+function closeModal(){ $('ov').classList.remove('show'); }
+function openModal(html){ $('modal').innerHTML=html; $('ov').classList.add('show'); }
+
+function openStatus(id,status){
+  var s=find(id); if(!s) return;
+  if(status==='suspended'){
+    openModal('<h3 style="margin-top:0">Disconnect '+esc(s.name)+'?</h3>'
+      +'<div class="note">Everyone at this school (admin, teachers, parents) is logged out at once and cannot log in until you reconnect them. Their data is kept safe.</div>'
+      +'<label>Reason (optional – kept for your records)</label><textarea id="mReason" rows="2" placeholder="e.g. Term 1 fees not paid"></textarea>'
+      +'<div class="actions" style="margin-top:14px"><button class="btn-danger" id="mGo" onclick="doStatus(\''+id+'\',\'suspended\')">⛔ Disconnect</button><button class="btn-line" onclick="closeModal()">Cancel</button></div>');
+  }else{
+    openModal('<h3 style="margin-top:0">Reconnect '+esc(s.name)+'?</h3>'
+      +'<div class="note">The school can log in again straight away.</div>'
+      +'<div class="actions" style="margin-top:14px"><button class="btn-ok" id="mGo" onclick="doStatus(\''+id+'\',\'active\')">🔌 Reconnect</button><button class="btn-line" onclick="closeModal()">Cancel</button></div>');
+  }
+}
+async function doStatus(id,status){
+  var b=$('mGo'); b.disabled=true; b.innerHTML='<span class="spin"></span> Working…';
+  try{
+    var r=await api('ownerSetStatus',{id:id,status:status,reason:status==='suspended'?($('mReason')||{}).value:''});
+    if(!r.success){ alert(r.message); b.disabled=false; return; }
+    closeModal(); load();
+  }catch(e){ alert(e.message); b.disabled=false; }
+}
+function openEdit(id){
+  var s=find(id); if(!s) return;
+  openModal('<h3 style="margin-top:0">'+esc(s.name)+'</h3>'
+    +'<label>Paid until</label><input type="date" id="mPaid" value="'+esc(s.paidUntil)+'">'
+    +'<label>Private notes (only you see these)</label><textarea id="mNotes" rows="4" placeholder="Agreed fee, payment dates, contact person…">'+esc(s.notes)+'</textarea>'
+    +'<div class="actions" style="margin-top:14px"><button class="btn-primary" id="mGo" onclick="doEdit(\''+id+'\')">💾 Save</button><button class="btn-line" onclick="closeModal()">Cancel</button></div>');
+}
+async function doEdit(id){
+  var b=$('mGo'); b.disabled=true; b.innerHTML='<span class="spin"></span> Saving…';
+  try{
+    var r=await api('ownerUpdate',{id:id,paidUntil:$('mPaid').value,notes:$('mNotes').value});
+    if(!r.success){ alert(r.message); b.disabled=false; return; }
+    closeModal(); load();
+  }catch(e){ alert(e.message); b.disabled=false; }
+}
+
+function downloadCsv(){
+  var head=['School','Type','Status','Learners','Staff','Parents','Phone','Email','Address','Admin','Admin username','Registered','Last login','Paid until','Notes'];
+  var lines=[head].concat(schools.map(function(s){return[s.name,s.schoolType||'primary',s.status==='active'?'Connected':'Disconnected',s.learners,s.staff,s.parents,s.phone,s.email,s.address,s.adminName,s.adminUsername,s.registered,s.lastLogin,s.paidUntil,s.notes];}));
+  var csv=lines.map(function(r){return r.map(function(c){c=String(c==null?'':c);return /[",\n\r]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c;}).join(',');}).join('\r\n');
+  var a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'}));
+  a.download='clients_'+today()+'.csv'; document.body.appendChild(a); a.click(); setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},500);
+}
+
+/* resume an open session after a page refresh */
+if(token){ $('loginBox').classList.add('hidden'); $('app').classList.remove('hidden'); $('hdrBtns').classList.remove('hidden'); load(); }
+</script>
+</body>
+</html>
